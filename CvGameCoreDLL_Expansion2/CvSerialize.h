@@ -357,7 +357,10 @@ private:
 public:
 	~CvSyncArchive()
 	{
-		destroySyncVars();
+		// m_syncArchive is the container's first member, so its other members are already destroyed here:
+		// free the sync vars without clearDelta(), which reads the current values through them.
+		SAFE_DELETE(m_syncVarsStorage);
+		m_contents.clear();
 	}
 
 	const ContainerType& getContainer() const;

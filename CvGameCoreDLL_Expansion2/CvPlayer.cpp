@@ -2302,6 +2302,10 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 /// This is called after the map and other game constructs have been setup and just before the game starts (also after reload!)
 void CvPlayer::gameStartInit()
 {
+	// Players are reused across games in the same process (e.g. regenerating the map), so drop the previous set first.
+	// Do it before the alive check: a player that was alive in an earlier game but is not now must not keep its old set.
+	m_syncArchive.destroySyncVars();
+
 	verifyAlive();
 	if (!isAlive())
 		return;
@@ -2314,13 +2318,7 @@ void CvPlayer::gameStartInit()
 
 	if (GC.getGame().isNetworkMultiPlayer())
 	{
-		// Players are reused across games in the same process (e.g. regenerating the map), so drop the previous set first.
-		m_syncArchive.destroySyncVars();
 		m_syncArchive.initSyncVars(*FNEW(CvSyncArchive<CvPlayer>::SyncVars(*this), c_eCiv5GameplayDLL, 0));
-	}
-	else
-	{
-		m_syncArchive.destroySyncVars();
 	}
 }
 

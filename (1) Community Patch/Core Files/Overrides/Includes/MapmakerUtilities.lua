@@ -631,70 +631,43 @@ local tAdjustmentForOddY = {
 	{1, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, 0}, {0, 1},
 };
 
---- Shared by Plot_GetPlotsInCircle and Plot_GetPlotCoordinatesInCircle.<br>
---- Each ring starts at the plot due West of `pPlot` and moves its radius
+-- Offsets of each ring's plots from its center, as {dx1, dy1, dx2, dy2, ...}.
+-- They depend only on the radius and on whether the center row is even or
+-- odd, not on the map, so each ring is built once and kept:
+-- tRingOffsets[iParity][iRadius]
+local tRingOffsets = {[0] = {}, [1] = {}};
+
+--- Offsets from its center of the plots on ring `iRadius`, for a center on
+--- an even (`iParity` 0) or odd (1) row.<br>
+--- The ring starts at the plot due West of the center and moves its radius
 --- number of steps in each of the six directions.
---- @param pPlot Plot
---- @param iMinR integer
---- @param iMaxR integer?
---- @param bReturnPlots boolean
---- @return function
-local function Plot_GetPlotsOrCoordinatesInCircle(
-	pPlot, iMinR, iMaxR, bReturnPlots
-)
-	if not iMaxR then
-		iMinR, iMaxR = 1, iMinR;
+--- @param iParity integer
+--- @param iRadius integer
+--- @return integer[]
+local function GetRingOffsets(iParity, iRadius)
+	local tOffsets = tRingOffsets[iParity][iRadius];
+	if tOffsets then
+		return tOffsets;
 	end
 
-	-- The grid and its wrapping do not change during map generation:
-	-- read them once per circle, not once per step
-	local iMapW, iMapH = Map.GetGridSize();
-	local bWrapX, bWrapY = Map.IsWrapX(), Map.IsWrapY();
-	local iX, iY = pPlot:GetX(), pPlot:GetY();
-
-	-- Position of the walk, kept between calls of the iterator
-	local iRadius, iDirection, iStep = iMinR, 1, 0;
-	local iCurX, iCurY = iX - iRadius, iY;
-
-	return function ()
-		while iRadius <= iMaxR do
-			if iStep + 1 > iRadius then
-				-- Direction done; after the sixth, start the next ring
-				iDirection, iStep = iDirection + 1, 0;
-				if iDirection > 6 then
-					iRadius, iDirection = iRadius + 1, 1;
-					iCurX, iCurY = iX - iRadius, iY;
-				end
-			else
-				iStep = iStep + 1;
-
-				-- Must account for hex factor
-				local tAdjustment = tAdjustmentForEvenY[iDirection];
-				if iCurY % 2 ~= 0 then
-					tAdjustment = tAdjustmentForOddY[iDirection];
-				end
-
-				iCurX = iCurX + tAdjustment[1];
-				iCurY = iCurY + tAdjustment[2];
-				if bWrapX then
-					iCurX = iCurX % iMapW;
-				end
-				if bWrapY then
-					iCurY = iCurY % iMapH;
-				end
-
-				-- Skip plots off the map
-				local bOnMap = iCurX >= 0 and iCurX < iMapW
-					and iCurY >= 0 and iCurY < iMapH;
-				if bOnMap then
-					if bReturnPlots then
-						return Map.GetPlot(iCurX, iCurY), iRadius;
-					end
-					return iCurX, iCurY, iRadius;
-				end
+	tOffsets = {};
+	local iDX, iDY = -iRadius, 0;
+	for iDirection = 1, 6 do
+		for _ = 1, iRadius do
+			-- Must account for hex factor
+			local tAdjustment = tAdjustmentForEvenY[iDirection];
+			if (iParity + iDY) % 2 ~= 0 then
+				tAdjustment = tAdjustmentForOddY[iDirection];
 			end
+			iDX = iDX + tAdjustment[1];
+			iDY = iDY + tAdjustment[2];
+			tOffsets[#tOffsets + 1] = iDX;
+			tOffsets[#tOffsets + 1] = iDY;
 		end
-	end;
+	end
+
+	tRingOffsets[iParity][iRadius] = tOffsets;
+	return tOffsets;
 end
 
 --- Generate an iterator over the plots on the rings `iMinR` to `iMaxR`
@@ -708,7 +681,30 @@ end
 --- @param iMaxR integer?
 --- @return fun(): Plot, integer
 function Plot_GetPlotsInCircle(pPlot, iMinR, iMaxR)
-	return Plot_GetPlotsOrCoordinatesInCircle(pPlot, iMinR, iMaxR, true);
+	if not iMaxR then
+		iMinR, iMaxR = 1, iMinR;
+	end
+
+	local iX, iY = pPlot:GetX(), pPlot:GetY();
+	local iParity = iY % 2;
+	local iRadius, iNext = iMinR, 1;
+	local tOffsets = GetRingOffsets(iParity, iRadius);
+
+	return function ()
+		while iRadius <= iMaxR do
+			if iNext > #tOffsets then
+				iRadius, iNext = iRadius + 1, 1;
+				tOffsets = GetRingOffsets(iParity, iRadius);
+			else
+				-- Map.GetPlot wraps the coordinates and returns nil off the map
+				local pLoopPlot = Map.GetPlot(iX + tOffsets[iNext], iY + tOffsets[iNext + 1]);
+				iNext = iNext + 2;
+				if pLoopPlot then
+					return pLoopPlot, iRadius;
+				end
+			end
+		end
+	end;
 end
 
 --- Same as Plot_GetPlotsInCircle, with the coordinates of each plot instead
@@ -718,7 +714,40 @@ end
 --- @param iMaxR integer?
 --- @return fun(): integer, integer, integer
 function Plot_GetPlotCoordinatesInCircle(pPlot, iMinR, iMaxR)
-	return Plot_GetPlotsOrCoordinatesInCircle(pPlot, iMinR, iMaxR, false);
+	if not iMaxR then
+		iMinR, iMaxR = 1, iMinR;
+	end
+
+	local iMapW, iMapH = Map.GetGridSize();
+	local bWrapX, bWrapY = Map.IsWrapX(), Map.IsWrapY();
+	local iX, iY = pPlot:GetX(), pPlot:GetY();
+	local iParity = iY % 2;
+	local iRadius, iNext = iMinR, 1;
+	local tOffsets = GetRingOffsets(iParity, iRadius);
+
+	return function ()
+		while iRadius <= iMaxR do
+			if iNext > #tOffsets then
+				iRadius, iNext = iRadius + 1, 1;
+				tOffsets = GetRingOffsets(iParity, iRadius);
+			else
+				local iLoopX = iX + tOffsets[iNext];
+				local iLoopY = iY + tOffsets[iNext + 1];
+				iNext = iNext + 2;
+				if bWrapX then
+					iLoopX = iLoopX % iMapW;
+				end
+				if bWrapY then
+					iLoopY = iLoopY % iMapH;
+				end
+
+				-- Skip plots off the map
+				if iLoopX >= 0 and iLoopX < iMapW and iLoopY >= 0 and iLoopY < iMapH then
+					return iLoopX, iLoopY, iRadius;
+				end
+			end
+		end
+	end;
 end
 
 --- Get the total fertility within range of the specific plot. Mainly used for City-State and Natural Wonder site evaluation.

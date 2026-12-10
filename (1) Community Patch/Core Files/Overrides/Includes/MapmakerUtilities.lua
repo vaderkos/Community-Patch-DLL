@@ -607,9 +607,10 @@ end
 --- Note that Lua plot index is 1-based (by convention) while C++ plot index is 0-based.
 --- @param x integer
 --- @param y integer
+--- @param iMapW integer? # Map width, to save reading it in loops
 --- @return PlotId
-function GetLuaPlotIndexFromCoordinates(x, y)
-	local iMapW = Map.GetGridSize();
+function GetLuaPlotIndexFromCoordinates(x, y, iMapW)
+	iMapW = iMapW or Map.GetGridSize();
 	return y * iMapW + x + 1;
 end
 

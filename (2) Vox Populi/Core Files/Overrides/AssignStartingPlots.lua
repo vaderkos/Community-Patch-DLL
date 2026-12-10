@@ -2238,9 +2238,10 @@ function ASP:PlaceImpactAndRipples(x, y)
 	self.playerCollisionData[impactPlotIndex] = true;
 
 	-- Place Ripples
+	local iMapW = Map.GetGridSize();
 	for iLoopX, iLoopY, iDistance in Plot_GetPlotCoordinatesInCircle(Map.GetPlot(x, y), #ripple_values) do
 		-- Record ripple data for this plot.
-		local iPlotIndex = GetLuaPlotIndexFromCoordinates(iLoopX, iLoopY);
+		local iPlotIndex = GetLuaPlotIndexFromCoordinates(iLoopX, iLoopY, iMapW);
 		if self.impactData[ImpactLayers.LAYER_MAJOR][iPlotIndex] > 0 then -- This plot is already in range of at least one other civ!
 			-- First choose the greater of the two, existing value or current ripple.
 			local iStrongerValue = math.max(self.impactData[ImpactLayers.LAYER_MAJOR][iPlotIndex], ripple_values[iDistance]);
@@ -4897,7 +4898,7 @@ function ASP:CanPlaceCityStateAt(x, y, area_ID, force_it, ignore_collisions)
 	end
 
 	-- Reserve the best city sites for major civs
-	local fertility = Plot_GetFertilityInRange(plot, 2);
+	local fertility = Plot_GetFertilityInRange(plot, 2, nil, self.tCityStatePlotFertility);
 	if fertility > 30 then
 		-- print("CanPlaceCityStateAt: avoided fertility: ", fertility);
 		return false;
@@ -5100,6 +5101,11 @@ function ASP:PlaceCityStates()
 	-- This is because some city state placements are made in compensation for drawing
 	-- the short straw in regard to multiple regions being assigned the same luxury type.
 
+	-- Fertility of each plot, shared by all CanPlaceCityStateAt calls below.
+	-- Placing a city state only changes the plots it clears of ice, and
+	-- GenerateLuxuryPlotListsAtCitySite drops those from the table.
+	self.tCityStatePlotFertility = {};
+
 	self:AssignCityStatesToRegionsOrToUninhabited();
 
 	print("-"); print("--- City State Placement Results ---");
@@ -5217,6 +5223,8 @@ function ASP:PlaceCityStates()
 			print("-"); print("-"); print("ALERT: No eligible city state sites remain. DISCARDING", self.iNumCityStatesDiscarded, "city states. BYE BYE!"); print("-");
 		end
 	end
+
+	self.tCityStatePlotFertility = nil;
 end
 ------------------------------------------------------------------------------
 --- Similar to the version for normalizing civ starts, but less placed, no third-ring considerations and different weightings.
@@ -5636,7 +5644,7 @@ end
 --- @param radius integer
 function ASP:PlaceResourceImpact(x, y, impact_table_number, radius)
 	local impact_value = 99;
-	local _, iMapH = Map.GetGridSize();
+	local iMapW, iMapH = Map.GetGridSize();
 
 	-- Place Impact
 	local impactPlotIndex = GetLuaPlotIndexFromCoordinates(x, y);
@@ -5651,7 +5659,7 @@ function ASP:PlaceResourceImpact(x, y, impact_table_number, radius)
 	if radius > 0 and radius < iMapH / 2 then
 		for iLoopX, iLoopY, iDistance in Plot_GetPlotCoordinatesInCircle(Map.GetPlot(x, y), radius) do
 			local iRippleValue = radius - iDistance + 1;
-			local iPlotIndex = GetLuaPlotIndexFromCoordinates(iLoopX, iLoopY);
+			local iPlotIndex = GetLuaPlotIndexFromCoordinates(iLoopX, iLoopY, iMapW);
 			if impact_table_number == ImpactLayers.LAYER_CITY_STATE or
 				impact_table_number == ImpactLayers.LAYER_MARBLE or
 				impact_table_number == ImpactLayers.LAYER_IVORY then
@@ -6383,6 +6391,10 @@ function ASP:GenerateLuxuryPlotListsAtCitySite(x, y, radius, bRemoveFeatureIce)
 		if bRemoveFeatureIce then
 			if pLoopPlot:GetFeatureType() == FeatureTypes.FEATURE_ICE then
 				pLoopPlot:SetFeatureType(FeatureTypes.NO_FEATURE);
+				-- Its fertility changed: drop it from the city state placement table
+				if self.tCityStatePlotFertility then
+					self.tCityStatePlotFertility[pLoopPlot:GetIndex()] = nil;
+				end
 			end
 		-- Otherwise generate the plot lists.
 		else

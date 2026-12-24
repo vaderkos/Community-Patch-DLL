@@ -323,6 +323,9 @@ void CvMilitaryAI::Reset()
 	for (int iI = 0; iI < MAX_MAJOR_CIVS; iI++)
 		m_aiWarFocus[iI] = WARTYPE_UNDEFINED;
 
+	for (int iI = 0; iI < MAX_PLAYERS * NUM_TACTICAL_FLAVOR_SLOTS; iI++)
+		m_aiTacticalFlavorModifier[iI] = 0;
+
 	m_iNumFreeCarriers = 0;
 	//new unit counters
 	m_iNumArcherLandUnits = 0;
@@ -390,6 +393,9 @@ void CvMilitaryAI::Serialize(MilitaryAI& militaryAI, Visitor& visitor)
 	visitor(MakeConstSpan(militaryAI.m_pabUsingStrategy, iNumMilitaryAIStrategies));
 	visitor(MakeConstSpan(militaryAI.m_paiTurnStrategyAdopted, iNumMilitaryAIStrategies));
 	visitor(militaryAI.m_aiWarFocus);
+
+	if (visitor.isSaving() || GC.getSaveVersion() >= CvGlobals::SAVE_VERSION_AI_OVERRIDES)
+		visitor(militaryAI.m_aiTacticalFlavorModifier);
 }
 
 /// Serialization read
@@ -621,6 +627,7 @@ CvUnit* CvMilitaryAI::BuyEmergencyUnit(UnitAITypes eUnitType, CvCity* pCity)
 /// Spend money to quickly add a defensive building to a city
 bool CvMilitaryAI::BuyEmergencyBuilding(CvCity* pCity)
 {
+	bool bPurchased = false;
 	std::vector<int> allBuildingCount = m_pPlayer->GetTotalBuildingCount();
 	// Loop through adding the available buildings
 	for(int iBldgLoop = 0; iBldgLoop < GC.GetGameBuildings()->GetNumBuildings(); iBldgLoop++)
@@ -649,12 +656,13 @@ bool CvMilitaryAI::BuyEmergencyBuilding(CvCity* pCity)
 						szMsg.Format("Emergency Building Purchased: %s, ", pkBuildingInfo->GetDescription());
 						szMsg += pCity->getName();
 						m_pPlayer->GetTacticalAI()->LogTacticalMessage(szMsg);
+						bPurchased = true;
 					}
 				}
 			}
 		}
 	}
-	return false;
+	return bPurchased;
 }
 
 // check if the army path makes sense
@@ -845,7 +853,7 @@ size_t CvMilitaryAI::UpdateAttackTargets()
 			MilitaryAIHelpers::SetBestTargetApproach(reverseTarget, eOtherPlayer);
 
 			//use a more liberal check here, never know what the enemy might do ... better safe than sorry!
-			if (target.m_iApproachScore > 0 && MilitaryAIHelpers::ArmyPathIsGood(it->second, eOtherPlayer, m_pPlayer->GetID(), 6))
+			if (reverseTarget.m_iApproachScore > 0 && MilitaryAIHelpers::ArmyPathIsGood(it->second, eOtherPlayer, m_pPlayer->GetID(), 6))
 			{
 				//do not try any advanced scoring, just use a basic approach/distance score
 				int iScore = (reverseTarget.m_iApproachScore * 10) / sqrti(it->second.length());
@@ -876,7 +884,7 @@ size_t CvMilitaryAI::UpdateAttackTargets()
 			MilitaryAIHelpers::SetBestTargetApproach(reverseTarget, eOtherPlayer);
 
 			//use a more liberal check here, never know what the enemy might do ... better safe than sorry!
-			if (target.m_iApproachScore > 0 && MilitaryAIHelpers::ArmyPathIsGood(it->second, eOtherPlayer, m_pPlayer->GetID(), 6))
+			if (reverseTarget.m_iApproachScore > 0 && MilitaryAIHelpers::ArmyPathIsGood(it->second, eOtherPlayer, m_pPlayer->GetID(), 6))
 			{
 				//do not try any advanced scoring, just use a basic approach/distance score
 				int iScore = (reverseTarget.m_iApproachScore * 10) / sqrti(it->second.length());
@@ -1473,36 +1481,6 @@ void CvMilitaryAI::LogCityCaptured(CvCity* pCity, PlayerTypes eOldOwner)
 	}
 }
 
-/// Log it if we raze a city
-void CvMilitaryAI::LogCityRazed(CvCity* pCity, PlayerTypes eOldOwner)
-{
-	if(GC.getLogging() && GC.getAILogging())
-	{
-		CvString strOutBuf;
-		CvString strBaseString;
-		CvString strPlayerName;
-		CvString strOldOwnerName;
-		CvString strCityName;
-		CvString strTemp;
-		FILogFile* pLog = NULL;
-
-		// Open the right file
-		strPlayerName = GetPlayer()->getCivilizationShortDescription();
-		strOldOwnerName = GET_PLAYER(eOldOwner).getCivilizationShortDescription();
-		strCityName = pCity->getName();
-		pLog = LOGFILEMGR.GetLog(GetLogFileName(strPlayerName), FILogFile::kDontTimeStamp);
-
-		// Get the leading info for this line
-		strBaseString.Format("%03d, ", GC.getGame().getElapsedGameTurns());
-		strBaseString += strPlayerName + ", ";
-
-		// Strategy Info
-		strTemp = "Razed: " + strCityName + ", ";
-		strTemp += "From: " + strOldOwnerName;
-		strOutBuf = strBaseString + strTemp;
-		pLog->Msg(strOutBuf);
-	}
-}
 
 /// Log it if we make peace
 void CvMilitaryAI::LogPeace(PlayerTypes eOpponent)
@@ -1846,10 +1824,12 @@ void CvMilitaryAI::UpdateDefenseState()
 	{
 		m_eLandDefenseState = DEFENSE_STATE_CRITICAL;
 	}
+	/* FIXME: DEFENSE_STATE_NEEDED is currently unreachable, but this needs to be reconsidered as part of a more holistic Unit Production AI rework (see #13710)
 	else if(m_iNumLandUnits < m_iRecLandUnits * 3 / 4)
 	{
 		m_eLandDefenseState = DEFENSE_STATE_NEEDED;
 	}
+	*/
 	else if(m_iNumLandUnits < m_iRecLandUnits * 5 / 4)
 	{
 		m_eLandDefenseState = DEFENSE_STATE_NEUTRAL;
@@ -2374,7 +2354,7 @@ void CvMilitaryAI::CheckSeaDefenses(PlayerTypes ePlayer, CvCity* pThreatenedCity
 	CvPlot* pCoastalPlot = MilitaryAIHelpers::GetCoastalWaterNearPlot(pThreatenedCity->plot());
 	if(pCoastalPlot != NULL)
 	{
-		bool bIsEnemyZone = m_pPlayer->GetTacticalAI()->GetTacticalAnalysisMap()->IsInEnemyDominatedZone(pThreatenedCity->plot());
+		bool bIsEnemyZone = m_pPlayer->GetTacticalAI()->GetTacticalAnalysisMap()->IsInEnemyDominatedZone(pCoastalPlot);
 		bool bHasOperationUnderway = m_pPlayer->getFirstAIOperationOfType(AI_OPERATION_NAVAL_SUPERIORITY, NO_PLAYER, pThreatenedCity->plot()) != NULL;
 		if (!bHasOperationUnderway || bIsEnemyZone)
 			m_pPlayer->addAIOperation(AI_OPERATION_NAVAL_SUPERIORITY, 1, ePlayer, pThreatenedCity);
@@ -2510,7 +2490,8 @@ void CvMilitaryAI::DisbandObsoleteUnits()
 	{
 		if (pLoopUnit->IsCannotHeal(/*bConsiderResourceShortage*/ false) && !pLoopUnit->isDelayedDeath() && pLoopUnit->canScrap() && !pLoopUnit->HasPlague())
 		{
-			if (pLoopUnit->GetCurrHitPoints() < 75 || (GetNumberCivsAtWarWith(m_pPlayer->isMinorCiv()) > 0 && pLoopUnit->GetCurrHitPoints() < 25))
+			int iHpThreshold = GetNumberCivsAtWarWith(m_pPlayer->isMinorCiv()) > 0 ? 25 : 75;
+			if (pLoopUnit->GetCurrHitPoints() < iHpThreshold)
 				pLoopUnit->scrap();
 		}
 	}
@@ -3176,83 +3157,6 @@ void CvMilitaryAI::LogAvailableForces()
 	}
 }
 
-/// Log some military status info each turn
-void CvMilitaryAI::LogWarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState)
-{
-	if(GC.getLogging() && GC.getAILogging())
-	{
-		CvString strOutBuf;
-		CvString strBaseString;
-		CvString strTemp;
-		CvString playerName;
-		CvString opponentName;
-		FILogFile* pLog = NULL;
-
-		// Open the right file
-		playerName = GetPlayer()->getCivilizationShortDescription();
-		opponentName = GET_PLAYER(ePlayer).getCivilizationShortDescription();
-		pLog = LOGFILEMGR.GetLog(GetLogFileName(playerName), FILogFile::kDontTimeStamp);
-
-		// Get the leading info for this line
-		strBaseString.Format("%03d, ", GC.getGame().getElapsedGameTurns());
-		strBaseString += playerName + ", vs. " + opponentName + ", New War State: ";
-
-		// New War State
-		switch(eNewWarState)
-		{
-		case WAR_STATE_CALM:
-			strTemp.Format("Calm");
-			break;
-		case WAR_STATE_NEARLY_WON:
-			strTemp.Format("Nearly Won");
-			break;
-		case WAR_STATE_OFFENSIVE:
-			strTemp.Format("Offensive");
-			break;
-		case WAR_STATE_STALEMATE:
-			strTemp.Format("Stalemate");
-			break;
-		case WAR_STATE_DEFENSIVE:
-			strTemp.Format("Defensive");
-			break;
-		case WAR_STATE_NEARLY_DEFEATED:
-			strTemp.Format("Nearly Defeated");
-			break;
-		default:
-			strTemp.Format("XXX");
-			break;
-		}
-		strOutBuf = strBaseString + strTemp + ", Old War State: ";
-
-		// Old War State
-		switch(eOldWarState)
-		{
-		case WAR_STATE_CALM:
-			strTemp.Format("Calm");
-			break;
-		case WAR_STATE_NEARLY_WON:
-			strTemp.Format("Nearly Won");
-			break;
-		case WAR_STATE_OFFENSIVE:
-			strTemp.Format("Offensive");
-			break;
-		case WAR_STATE_STALEMATE:
-			strTemp.Format("Stalemate");
-			break;
-		case WAR_STATE_DEFENSIVE:
-			strTemp.Format("Defensive");
-			break;
-		case WAR_STATE_NEARLY_DEFEATED:
-			strTemp.Format("Nearly Defeated");
-			break;
-		default:
-			strTemp.Format("XXX");
-			break;
-		}
-		strOutBuf += strTemp;
-		pLog->Msg(strOutBuf);
-	}
-}
 
 /// Log that a unit is being scrapped
 void CvMilitaryAI::LogScrapUnit(CvUnit* pUnit, bool bDeficit, bool bSupply)
@@ -4425,10 +4329,6 @@ PlayerTypes CvAttackTarget::GetAttacker() const
 	return GC.getMap().plotByIndex(m_iMusterPlotIndex)->getOwner();
 }
 
-PlayerTypes CvAttackTarget::GetDefender() const
-{
-	return GC.getMap().plotByIndex(m_iTargetPlotIndex)->getOwner();
-}
 
 int CvAttackTarget::GetPathLength() const
 {

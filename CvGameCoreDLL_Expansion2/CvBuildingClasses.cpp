@@ -384,6 +384,7 @@ CvBuildingEntry::CvBuildingEntry(void):
 	m_piFlavorValue(NULL),
 	m_viLocalResourceAnds(),
 	m_viLocalResourceOrs(),
+	m_viLocalImprovementOrs(),
 	m_piLocalFeatureOrs(NULL),
 	m_piLocalFeatureAnds(NULL),
 	m_viResourceMonopolyAnds(),
@@ -427,8 +428,7 @@ CvBuildingEntry::CvBuildingEntry(void):
 	m_paiBuildingClassHappiness(NULL),
 	m_piInstantYield(NULL),
 	m_piiGreatPersonProgressFromConstruction(),
-	m_paThemingBonusInfo(NULL),
-	m_iNumThemingBonuses(0)
+	m_vThemingBonusInfo()
 {
 }
 
@@ -530,6 +530,7 @@ CvBuildingEntry::~CvBuildingEntry(void)
 	SAFE_DELETE_ARRAY(m_piFlavorValue);
 	m_viLocalResourceAnds.clear();
 	m_viLocalResourceOrs.clear();
+	m_viLocalImprovementOrs.clear();
 	SAFE_DELETE_ARRAY(m_piLocalFeatureOrs);
 	SAFE_DELETE_ARRAY(m_piLocalFeatureAnds);
 	m_viResourceMonopolyAnds.clear();
@@ -558,7 +559,6 @@ CvBuildingEntry::~CvBuildingEntry(void)
 	SAFE_DELETE_ARRAY(m_piCityConnectionPlotYieldChangesGlobal);
 	SAFE_DELETE_ARRAY(m_piNumFreeUnits);
 	SAFE_DELETE_ARRAY(m_paiBuildingClassHappiness);
-	SAFE_DELETE_ARRAY(m_paThemingBonusInfo);
 	SAFE_DELETE_ARRAY(m_paYieldFromYield);
 	SAFE_DELETE_ARRAY(m_paYieldFromYieldGlobal);
 	SAFE_DELETE_ARRAY(m_piInstantYield);
@@ -1092,6 +1092,7 @@ bool CvBuildingEntry::CacheResults(Database::Results& kResults, CvDatabaseUtilit
 	kUtility.PopulateArrayByExistence(m_piPrereqAndTechs, "Technologies", "Building_TechAndPrereqs", "TechType", "BuildingType", szBuildingType);
 	kUtility.PopulateVector(m_viLocalResourceAnds, "Resources", "Building_LocalResourceAnds", "ResourceType", "BuildingType", szBuildingType);
 	kUtility.PopulateVector(m_viLocalResourceOrs, "Resources", "Building_LocalResourceOrs", "ResourceType", "BuildingType", szBuildingType);
+	kUtility.PopulateVector(m_viLocalImprovementOrs, "Improvements", "Building_LocalImprovementOrs", "ImprovementType", "BuildingType", szBuildingType);
 
 	kUtility.PopulateArrayByExistence(m_piLocalFeatureOrs, "Features", "Building_LocalFeatureOrs", "FeatureType", "BuildingType", szBuildingType);
 	kUtility.PopulateArrayByExistence(m_piLocalFeatureAnds, "Features", "Building_LocalFeatureAnds", "FeatureType", "BuildingType", szBuildingType);
@@ -1908,10 +1909,8 @@ bool CvBuildingEntry::CacheResults(Database::Results& kResults, CvDatabaseUtilit
 		std::multimap<int, std::pair<int, int>>(m_piiGreatPersonProgressFromConstruction).swap(m_piiGreatPersonProgressFromConstruction);
 	}
 	{
-		//Initialize Theming Bonuses
-		const int iNumThemes = MAX_THEMING_BONUSES; /* 12 */
-		m_paThemingBonusInfo = FNEW(CvThemingBonusInfo[iNumThemes], c_eCiv5GameplayDLL, 0);
-		int idx = 0;
+		//Initialize Theming Bonuses: one entry per row
+		m_vThemingBonusInfo.clear();
 
 		std::string strResourceTypesKey = "Building_ThemingBonuses";
 		Database::Results* pResourceTypes = kUtility.GetResults(strResourceTypesKey);
@@ -1925,7 +1924,7 @@ bool CvBuildingEntry::CacheResults(Database::Results& kResults, CvDatabaseUtilit
 
 		while(pResourceTypes->Step())
 		{
-			CvThemingBonusInfo& pThemingInfo = m_paThemingBonusInfo[idx];
+			CvThemingBonusInfo pThemingInfo;
 
 			pThemingInfo.m_iBonus = pResourceTypes->GetInt("Bonus");
 			pThemingInfo.m_strDescription = pResourceTypes->GetText("Description");
@@ -1941,10 +1940,11 @@ bool CvBuildingEntry::CacheResults(Database::Results& kResults, CvDatabaseUtilit
 			pThemingInfo.m_bRequiresUniquePlayers = pResourceTypes->GetBool("RequiresUniquePlayers");
 			pThemingInfo.m_iAIPriority = pResourceTypes->GetInt("AIPriority");
 
-			idx++;
+			m_vThemingBonusInfo.push_back(pThemingInfo);
 		}
 
-		m_iNumThemingBonuses = idx;
+		//Trim to the row count (as the other caches here do)
+		vector<CvThemingBonusInfo>(m_vThemingBonusInfo).swap(m_vThemingBonusInfo);
 		pResourceTypes->Reset();
 	}
 
@@ -4468,6 +4468,17 @@ int CvBuildingEntry::GetLocalResourceOr(uint ui) const
 	return m_viLocalResourceOrs[ui];
 }
 
+/// Prerequisite improvements with OR (shares the OR with the resources above)
+uint CvBuildingEntry::GetLocalImprovementOrSize() const
+{
+	return m_viLocalImprovementOrs.size();
+}
+int CvBuildingEntry::GetLocalImprovementOr(uint ui) const
+{
+	PRECONDITION(ui < m_viLocalImprovementOrs.size(), "Index out of bounds");
+	return m_viLocalImprovementOrs[ui];
+}
+
 /// Prerequisite resources with AND
 int CvBuildingEntry::GetFeatureAnd(int i) const
 {
@@ -5198,19 +5209,18 @@ int* CvBuildingEntry::GetInstantYieldArray() const
 	return m_piInstantYield;
 }
 
-CvThemingBonusInfo *CvBuildingEntry::GetThemingBonusInfo(int i) const
+const CvThemingBonusInfo *CvBuildingEntry::GetThemingBonusInfo(int i) const
 {
-	PRECONDITION(i < MAX_THEMING_BONUSES, "Index out of bounds");
 	PRECONDITION(i > -1, "Index out of bounds");
 
-	if (m_paThemingBonusInfo[0].m_iBonus == 0)
+	// no theming bonus at all: callers test entry 0 for that
+	if (m_vThemingBonusInfo.empty() || m_vThemingBonusInfo[0].m_iBonus == 0)
 	{
 		return NULL;
 	}
-	else
-	{
-		return &m_paThemingBonusInfo[i];
-	}
+
+	PRECONDITION(i < static_cast<int>(m_vThemingBonusInfo.size()), "Index out of bounds");
+	return &m_vThemingBonusInfo[i];
 }
 
 void CvBuildingEntry::UpdateUnitTypesUnlocked()
@@ -6502,30 +6512,27 @@ int CvCityBuildings::GetNumFilledGreatWorkSlots(GreatWorkSlotType eSlotType) con
 /// Accessor: Is there a Great Work slot of this type somewhere in the city?
 bool CvCityBuildings::GetNextAvailableGreatWorkSlot(BuildingClassTypes& eBuildingClass, int& iSlot) const
 {
-	if (eBuildingClass && iSlot)
+	for (int iI = 0; iI < GC.getNumBuildingClassInfos(); iI++)
 	{
-		for (int iI = 0; iI < GC.getNumBuildingClassInfos(); iI++)
+		BuildingClassTypes eLoopBuildingClass = static_cast<BuildingClassTypes>(iI);
+		BuildingTypes eBuilding = m_pCity->GetBuildingTypeFromClass(eLoopBuildingClass);
+		if (eBuilding == NO_BUILDING)
+			continue;
+
+		CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBuilding);
+		if (!pkBuildingInfo)
+			continue;
+
+		if (GetNumBuilding(eBuilding) > 0)
 		{
-			BuildingClassTypes eLoopBuildingClass = static_cast<BuildingClassTypes>(iI);
-			BuildingTypes eBuilding = m_pCity->GetBuildingTypeFromClass(eLoopBuildingClass);
-			if (eBuilding == NO_BUILDING)
-				continue;
-
-			CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBuilding);
-			if (!pkBuildingInfo)
-				continue;
-
-			if (GetNumBuilding(eBuilding) > 0)
+			int iNumSlots = pkBuildingInfo->GetGreatWorkCount();
+			for (int iJ = 0; iJ < iNumSlots; iJ++)
 			{
-				int iNumSlots = pkBuildingInfo->GetGreatWorkCount();
-				for (int iJ = 0; iJ < iNumSlots; iJ++)
+				if (GetBuildingGreatWork(eLoopBuildingClass, iJ) == NO_GREAT_WORK)
 				{
-					if (GetBuildingGreatWork(eLoopBuildingClass, iJ) == NO_GREAT_WORK)
-					{
-						eBuildingClass = eLoopBuildingClass;
-						iSlot = iJ;
-						return true;
-					}
+					eBuildingClass = eLoopBuildingClass;
+					iSlot = iJ;
+					return true;
 				}
 			}
 		}
@@ -6537,32 +6544,29 @@ bool CvCityBuildings::GetNextAvailableGreatWorkSlot(BuildingClassTypes& eBuildin
 /// Accessor: Is there a Great Work slot of this type somewhere in the city?
 bool CvCityBuildings::GetNextAvailableGreatWorkSlot(GreatWorkSlotType eGreatWorkSlot, BuildingClassTypes& eBuildingClass, int& iSlot) const
 {
-	if (eBuildingClass && iSlot)
+	for (int iI = 0; iI < GC.getNumBuildingClassInfos(); iI++)
 	{
-		for (int iI = 0; iI < GC.getNumBuildingClassInfos(); iI++)
+		BuildingClassTypes eLoopBuildingClass = static_cast<BuildingClassTypes>(iI);
+		BuildingTypes eBuilding = m_pCity->GetBuildingTypeFromClass(eLoopBuildingClass);
+		if (eBuilding == NO_BUILDING)
+			continue;
+
+		CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBuilding);
+		if (!pkBuildingInfo)
+			continue;
+
+		if (GetNumBuilding(eBuilding) > 0)
 		{
-			BuildingClassTypes eLoopBuildingClass = static_cast<BuildingClassTypes>(iI);
-			BuildingTypes eBuilding = m_pCity->GetBuildingTypeFromClass(eLoopBuildingClass);
-			if (eBuilding == NO_BUILDING)
-				continue;
-
-			CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBuilding);
-			if (!pkBuildingInfo)
-				continue;
-
-			if (GetNumBuilding(eBuilding) > 0)
+			if (pkBuildingInfo->GetGreatWorkSlotType() == eGreatWorkSlot)
 			{
-				if (pkBuildingInfo->GetGreatWorkSlotType() == eGreatWorkSlot)
+				int iNumSlots = pkBuildingInfo->GetGreatWorkCount();
+				for (int iJ = 0; iJ < iNumSlots; iJ++)
 				{
-					int iNumSlots = pkBuildingInfo->GetGreatWorkCount();
-					for (int iJ = 0; iJ < iNumSlots; iJ++)
+					if (GetBuildingGreatWork(eLoopBuildingClass, iJ) == NO_GREAT_WORK)
 					{
-						if (GetBuildingGreatWork(eLoopBuildingClass, iJ) == NO_GREAT_WORK)
-						{
-							eBuildingClass = eLoopBuildingClass;
-							iSlot = iJ;
-							return true;
-						}
+						eBuildingClass = eLoopBuildingClass;
+						iSlot = iJ;
+						return true;
 					}
 				}
 			}
@@ -6832,6 +6836,7 @@ void CvCityBuildings::ChangeGreatWorksTourismModifier(int iChange)
 	{
 		m_iGreatWorksTourismModifier = (m_iGreatWorksTourismModifier + iChange);
 		ASSERT(m_iGreatWorksTourismModifier >= 0);
+		m_pCity->ResetGreatWorkYieldCache();
 	}
 }
 
@@ -6849,7 +6854,7 @@ int CvCityBuildings::GetCurrentThemingBonuses(YieldTypes eYield) const
 			if (iIndex == -1)
 				continue;
 			
-			CvThemingBonusInfo* pkThemingBonus = pkBuildingInfo->GetThemingBonusInfo(iIndex);
+			const CvThemingBonusInfo* pkThemingBonus = pkBuildingInfo->GetThemingBonusInfo(iIndex);
 			ASSERT(pkThemingBonus);
 			iTotal += pkThemingBonus->GetBonus() * m_pCity->GetCityCulture()->GetThemingBonusMultiplierTimes10000() / 10000;
 		}

@@ -808,7 +808,6 @@ void CvHomelandAI::PlotGarrisonMoves()
 	// Grab units that make sense for this move type
 	FindUnitsForThisMove(AI_HOMELAND_MOVE_GARRISON);
 
-	bool bBonusFromGarrisons = m_pPlayer->GetHappinessPerGarrisonedUnit() > 0 || m_pPlayer->IsGarrisonFreeMaintenance();
 	bool bBonusFromCityStrength = m_pPlayer->GetHappinessPerCityOverStrengthThreshold() > 0;
 
 	for (unsigned int iI = 0; iI < m_TargetedCities.size(); iI++)
@@ -840,7 +839,7 @@ void CvHomelandAI::PlotGarrisonMoves()
 
 		// If the city doesn't need a garrison, we just want a unit here for maintenance/happiness bonuses
 		// If we only want a unit here for city strength bonuses, check that we are getting that bonus
-		if (pCity->HasGarrison() && (pCity->NeedsGarrison() || (bBonusFromCityStrength ? bEnoughStrength : bBonusFromGarrisons)))
+		if (pCity->HasGarrison() && (pCity->NeedsGarrison() || !bBonusFromCityStrength || bEnoughStrength))
 		{
 			//nothing to do really
 			CvUnit* pGarrison = pCity->GetGarrisonedUnit();
@@ -1320,6 +1319,9 @@ void CvHomelandAI::PlanWorkerDistribution()
 		if (!bFoundRegion)
 			aNoRegionWorkers.push_back(pLoopUnit->GetID());
 	}
+
+	if (iAvailableWorkers == 0)
+		return;
 
 	int iImprovementsPerWorker = max(iGlobalImprovementNeed / iAvailableWorkers, 1);
 
@@ -2623,22 +2625,33 @@ void CvHomelandAI::ReviewUnassignedUnits()
 					//Stuck and not at home? Scrap it.
 					if (GC.getGame().getGameTurn() - pUnit->getLastMoveTurn() > 7)
 					{
-						CvString strTemp;
-						CvUnitEntry* pkUnitInfo = GC.getUnitInfo(pUnit->getUnitType());
-						if(pkUnitInfo)
+						if (!pUnit->isHuman(ISHUMAN_AI_UNITS))
 						{
-							strTemp = pkUnitInfo->GetDescription();
-							CvString strLogString;
-							strLogString.Format("Unassigned %s %d SCRAPPED, at X: %d, Y: %d", strTemp.GetCString(), pUnit->GetID(), pUnit->getX(), pUnit->getY());
-							LogHomelandMessage(strLogString);
-						}
+							CvString strTemp;
+							CvUnitEntry* pkUnitInfo = GC.getUnitInfo(pUnit->getUnitType());
+							if(pkUnitInfo)
+							{
+								strTemp = pkUnitInfo->GetDescription();
+								CvString strLogString;
+								strLogString.Format("Unassigned %s %d SCRAPPED, at X: %d, Y: %d", strTemp.GetCString(), pUnit->GetID(), pUnit->getX(), pUnit->getY());
+								LogHomelandMessage(strLogString);
+							}
 
-						if (pUnit->canScrap())
-							pUnit->scrap();
+							if (pUnit->canScrap())
+								pUnit->scrap();
+							else
+								pUnit->kill(true);
+						}
 						else
-							pUnit->kill(true);
+						{
+							pUnit->SetAutomateType(NO_AUTOMATE);
+						}
 					}
 				}
+			}
+			else
+			{
+				pUnit->SetTurnProcessed(true);
 			}
 		}
 	}
@@ -3222,7 +3235,40 @@ static bool IsBestDirectiveForPlot(BuilderDirective eDirective, vector<BuilderDi
 	return true;
 }
 
-int CvHomelandAI::GetBuilderNumTurnsAway(CvUnit* pUnit, BuilderDirective eDirective, const std::map<CvUnit*, ReachablePlots>& allWorkersReachablePlots) const
+// Returns the worker's reachable plots for this invocation, rebuilding the entry when its movement state changed.
+const ReachablePlots& CvHomelandAI::GetWorkerReachablePlots(CvUnit* pUnit, WorkerReachabilityCache& cache) const
+{
+	const int iUnitId = pUnit->GetID();
+	const CvPlot* pStartPlot = pUnit->plot();
+	const int iStartPlotIndex = pStartPlot->GetPlotIndex();
+	const int iMovesLeft = pUnit->getMoves();
+	const bool bEmbarked = pUnit->isEmbarked();
+
+	WorkerReachabilityCache::iterator itEntry = cache.find(iUnitId);
+	if (itEntry != cache.end()
+		&& itEntry->second.startPlotIndex == iStartPlotIndex
+		&& itEntry->second.movesLeft == iMovesLeft
+		&& itEntry->second.embarked == bEmbarked)
+	{
+		return itEntry->second.plots;
+	}
+
+	// Mission execution can change visibility, stacking, routes and features observed by later queries.
+	// Retaining those estimates until the next invocation is an accepted approximation; only this
+	// worker's own movement state forces a rebuild here.
+	WorkerReachabilityEntry& entry = cache[iUnitId];
+	entry.startPlotIndex = iStartPlotIndex;
+	entry.movesLeft = iMovesLeft;
+	entry.embarked = bEmbarked;
+
+	const int BUILDER_MAX_TURNS = 7;
+	SPathFinderUserData data(pUnit, CvUnit::MOVEFLAG_AI_ABORT_IN_DANGER | CvUnit::MOVEFLAG_VISIBLE_ONLY, BUILDER_MAX_TURNS);
+	entry.plots = GC.GetPathFinder().GetPlotsInReach(pStartPlot, data);
+
+	return entry.plots;
+}
+
+int CvHomelandAI::GetBuilderNumTurnsAway(CvUnit* pUnit, BuilderDirective eDirective, WorkerReachabilityCache& workerReachCache) const
 {
 	int iMoveTurns = INT_MAX;
 	CvPlot* pTarget = GC.getMap().plot(eDirective.m_sX, eDirective.m_sY);
@@ -3230,12 +3276,9 @@ int CvHomelandAI::GetBuilderNumTurnsAway(CvUnit* pUnit, BuilderDirective eDirect
 		iMoveTurns = 0;
 	else
 	{
-		std::map<CvUnit*, ReachablePlots>::const_iterator itPlots = allWorkersReachablePlots.find(pUnit);
-		if (itPlots == allWorkersReachablePlots.end())
-			return INT_MAX;
-
-		ReachablePlots::const_iterator itPlot = itPlots->second.find(pTarget->GetPlotIndex());
-		if (itPlot == itPlots->second.end())
+		const ReachablePlots& workerReachablePlots = GetWorkerReachablePlots(pUnit, workerReachCache);
+		ReachablePlots::const_iterator itPlot = workerReachablePlots.find(pTarget->GetPlotIndex());
+		if (itPlot == workerReachablePlots.end())
 			return INT_MAX;
 
 		iMoveTurns = itPlot->iPathLength + (itPlot->iMovesLeft == 0 ? 1 : 0);
@@ -3250,7 +3293,7 @@ vector<OptionWithScore<pair<CvUnit*, BuilderDirective>>> CvHomelandAI::GetWeight
 	const set<BuilderDirective> ignoredDirectives, 
 	const list<int> allWorkers, 
 	const set<int> ignoredWorkers, 
-	const std::map<CvUnit*, ReachablePlots>& allWorkersReachablePlots,
+	WorkerReachabilityCache& workerReachCache,
 	bool bConsiderRegions) const
 {
 	vector<OptionWithScore<pair<CvUnit*, BuilderDirective>>> aWeightedDirectives;
@@ -3350,7 +3393,7 @@ vector<OptionWithScore<pair<CvUnit*, BuilderDirective>>> CvHomelandAI::GetWeight
 			if (GetDirectiveWeight(eDirective, iBuilderImprovementTime, 0) <= max(iBestBuilderWeightedScore, iBestWeightedScore))
 				continue;
 
-			int iBuilderMoveTime = GetBuilderNumTurnsAway(pUnit, eDirective, allWorkersReachablePlots);
+			int iBuilderMoveTime = GetBuilderNumTurnsAway(pUnit, eDirective, workerReachCache);
 			if (iBuilderMoveTime == INT_MAX)
 				continue;
 
@@ -3442,11 +3485,6 @@ void CvHomelandAI::ExecuteWorkerMoves(bool bAssignOnly)
 	list<int> allWorkers;
 	set<int> processedWorkers;
 
-	// For performance only do pathfinding once per worker
-	// Alternatively we could postpone this and use GetMultiplePaths() instead of GetPlotsInReach()
-	std::map<CvUnit*, ReachablePlots> allWorkersReachablePlots;
-	const int BUILDER_MAX_TURNS = 7;
-
 	// Automated and AI controlled workers
 	for (CHomelandUnitArray::iterator it = m_CurrentMoveUnits.begin(); it != m_CurrentMoveUnits.end(); ++it)
 	{
@@ -3455,8 +3493,6 @@ void CvHomelandAI::ExecuteWorkerMoves(bool bAssignOnly)
 			continue;
 
 		allWorkers.push_back(pUnit->GetID());
-		SPathFinderUserData data(pUnit, CvUnit::MOVEFLAG_AI_ABORT_IN_DANGER | CvUnit::MOVEFLAG_VISIBLE_ONLY, BUILDER_MAX_TURNS);
-		allWorkersReachablePlots[pUnit] = GC.GetPathFinder().GetPlotsInReach(pUnit->plot(), data);
 	}
 
 	// Humans also have non-automated workers. Pretend they are automated as well to avoid going where they are.
@@ -3473,8 +3509,6 @@ void CvHomelandAI::ExecuteWorkerMoves(bool bAssignOnly)
 			if (!pLoopUnit->TurnProcessed() && bIsBuilder && find(allWorkers.begin(), allWorkers.end(), pLoopUnit->GetID()) == allWorkers.end())
 			{
 				allWorkers.push_back(pLoopUnit->GetID());
-				SPathFinderUserData data(pLoopUnit, CvUnit::MOVEFLAG_AI_ABORT_IN_DANGER | CvUnit::MOVEFLAG_VISIBLE_ONLY, BUILDER_MAX_TURNS);
-				allWorkersReachablePlots[pLoopUnit] = GC.GetPathFinder().GetPlotsInReach(pLoopUnit->plot(), data);
 			}
 		}
 	}
@@ -3554,9 +3588,12 @@ void CvHomelandAI::ExecuteWorkerMoves(bool bAssignOnly)
 		}
 	}
 
+	// Reachability maps are built lazily for workers whose movement estimates survive the scoring filters.
+	WorkerReachabilityCache workerReachCache;
+
 	// This is the important part
 	vector<OptionWithScore<pair<CvUnit*, BuilderDirective>>> aDistanceWeightedDirectives = 
-		GetWeightedDirectives(topDirectives, ignoredDirectives, allWorkers, processedWorkers, allWorkersReachablePlots, bConsiderRegions);
+		GetWeightedDirectives(topDirectives, ignoredDirectives, allWorkers, processedWorkers, workerReachCache, bConsiderRegions);
 
 	// Loop through all the directives sorted by weighted score and distance (see GetDirectiveWeight)
 	while (!aDistanceWeightedDirectives.empty() && aDistanceWeightedDirectives.front().score != INT_MIN && allWorkers.size() > processedWorkers.size())
@@ -3744,7 +3781,7 @@ void CvHomelandAI::ExecuteWorkerMoves(bool bAssignOnly)
 				bool bOldAmplifiedResource = bOldConnectedResource && (pkOldImprovementInfo->GetResourceExtractionIncrease(eNaturalResource) != 0 || pkOldImprovementInfo->GetResourceExtractionMod(eNaturalResource));
 				bool bNewCreatesResource = eResourceFromImprovement != NO_RESOURCE;
 				bool bNewConnectsResource = eNaturalResource != NO_RESOURCE && pkImprovementInfo && pkImprovementInfo->IsConnectsResource(eNaturalResource);
-				bool bNewAmplifiesResource = bOldConnectedResource && (pkOldImprovementInfo->GetResourceExtractionIncrease(eNaturalResource) != 0 || pkOldImprovementInfo->GetResourceExtractionMod(eNaturalResource));
+				bool bNewAmplifiesResource = bNewConnectsResource && (pkImprovementInfo->GetResourceExtractionIncrease(eNaturalResource) != 0 || pkImprovementInfo->GetResourceExtractionMod(eNaturalResource));
 
 				ResourceTypes eRemovedResource = NO_RESOURCE;
 				ResourceTypes eCreatedResource = NO_RESOURCE;
@@ -4059,7 +4096,7 @@ void CvHomelandAI::ExecuteWorkerMoves(bool bAssignOnly)
 			for (vector<OptionWithScore<BuilderDirective>>::const_iterator it = aNewBuilderDirectives.begin(); it != aNewBuilderDirectives.end(); ++it)
 				aNewDirectives.push_back(it->option);
 
-			aDistanceWeightedDirectives = GetWeightedDirectives(aNewDirectives, ignoredDirectives, allWorkers, processedWorkers, allWorkersReachablePlots, bConsiderRegions);
+			aDistanceWeightedDirectives = GetWeightedDirectives(aNewDirectives, ignoredDirectives, allWorkers, processedWorkers, workerReachCache, bConsiderRegions);
 		}
 	}
 
@@ -5761,7 +5798,7 @@ void CvHomelandAI::ExecuteAircraftMoves()
 
 				//apparently we're already in the best possible base?
 				if (pUnit->plot() == it->pPlot)
-					continue;
+					break;
 
 				//see if we can rebase there directly
 				if (pUnit->canRebaseAt(it->pPlot->getX(),it->pPlot->getY()))
@@ -6377,6 +6414,7 @@ void CvHomelandAI::ExecuteTradeUnitMoves()
 void CvHomelandAI::ExecuteArchaeologistMoves()
 {
 	int iUnassignedArchaeologists = 0;
+	int iLastUnassignedID = -1;
 
 	for (CHomelandUnitArray::iterator it = m_CurrentMoveUnits.begin(); it != m_CurrentMoveUnits.end(); ++it)
 	{
@@ -6414,6 +6452,7 @@ void CvHomelandAI::ExecuteArchaeologistMoves()
 		else
 		{
 			iUnassignedArchaeologists++;
+			iLastUnassignedID = pUnit->GetID();
 			UnitProcessed(pUnit->GetID());
 		}
 	}
@@ -6425,25 +6464,19 @@ void CvHomelandAI::ExecuteArchaeologistMoves()
 
 		if (iUnassignedArchaeologists > iPossibleSites)
 		{
-			// We should only scrap a unit if we have at least one valid unit in m_CurrentMoveUnits
-			if (!m_CurrentMoveUnits.empty())
+			// Scrap the last unassigned archaeologist
+			CvUnit* pUnit = (iLastUnassignedID != -1) ? m_pPlayer->getUnit(iLastUnassignedID) : NULL;
+
+			if (pUnit && pUnit->canScrap())
 			{
-				// Scrap the last archaeologist in the list
-				CHomelandUnitArray::iterator lastUnit = m_CurrentMoveUnits.end();
-				--lastUnit; // Move back one position to point to the last element
-				CvUnit* pUnit = m_pPlayer->getUnit(lastUnit->GetID());
-
-				if (pUnit && pUnit->canScrap())
+				if (GC.getLogging() && GC.getAILogging())
 				{
-					if (GC.getLogging() && GC.getAILogging())
-					{
-						CvString strLogString;
-						strLogString.Format("Idle Archaeologist scrapped at, X: %d, Y: %d", pUnit->getX(), pUnit->getY());
-						LogHomelandMessage(strLogString);
-					}
-
-					pUnit->scrap();
+					CvString strLogString;
+					strLogString.Format("Idle Archaeologist scrapped at, X: %d, Y: %d", pUnit->getX(), pUnit->getY());
+					LogHomelandMessage(strLogString);
 				}
+
+				pUnit->scrap();
 			}
 		}
 	}

@@ -1460,13 +1460,7 @@ if civ5_mode then
 	-------------------------------------------------
 	-- Great People Tooltip & Click Actions
 	-------------------------------------------------
-	Controls.GpIcon:RegisterCallback( Mouse.eLClick,
-	function()
-		local gp = ScanGP( g_activePlayer )
-		if gp then
-			return UI.DoSelectCityAtPlot( gp.City:Plot() )
-		end
-	end)
+	Controls.GpIcon:RegisterCallback( Mouse.eLClick, function() LuaEvents.OpenGPList() end )
 	Controls.GpIcon:RegisterCallback( Mouse.eRClick,
 	function()
 		local gp = ScanGP( g_activePlayer )

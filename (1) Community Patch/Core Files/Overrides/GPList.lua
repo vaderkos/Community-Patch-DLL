@@ -359,6 +359,19 @@ Events.OpenInfoCorner.Add(function(infoType)
 	end
 end)
 
+LuaEvents.OpenGPList.Add(function()
+	opts.only_kind = ANY
+	opts.sort_prop = 'turns'
+	opts.sort_desc = false
+	Controls.KindPullDown:GetButton():SetText(ANY.icon)
+
+	if ContextPtr:IsHidden() then
+		Events.OpenInfoCorner(InfoCornerID.GP)
+	else
+		Update()
+	end
+end)
+
 Events.GameplaySetActivePlayer.Add(UpdateIfShown)
 Events.SerialEventGameDataDirty.Add(UpdateIfShown)
 Events.SerialEventCityInfoDirty.Add(UpdateIfShown)

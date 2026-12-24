@@ -207,7 +207,7 @@ public:
 	CvString GetReasonsItemUntradeable(PlayerTypes ePlayer, PlayerTypes eToPlayer, TradeableItems eItem, int iData1, int iData2, int iData3, bool bFlag1);
 
 	bool ContainsItemType(TradeableItems eItemType, PlayerTypes eFrom = NO_PLAYER, ResourceTypes eResource = NO_RESOURCE);
-	bool ContainsItemTypes(vector<TradeableItems> vItemTypes, PlayerTypes eFrom = NO_PLAYER);
+	bool ContainsItemTypes(const vector<TradeableItems>& vItemTypes, PlayerTypes eFrom = NO_PLAYER);
 
 	int GetNumResourceInDeal(PlayerTypes ePlayer, ResourceTypes eResource);
 	int GetNumCitiesInDeal(PlayerTypes ePlayer);

@@ -15293,12 +15293,12 @@ CvPlot* CvUnit::GetSquadCenterOfMass()
 	return pCOM;
 }
 
-void CvUnit::DoSquadPlotAssignmentsByDomain(std::vector<CvUnit*> eligibleUnits, CvPlot* pDestPlot, std::map<CvUnit*, CvPlot*> &unitToPlotMap)
+void CvUnit::DoSquadPlotAssignmentsByDomain(const std::vector<CvUnit*>& eligibleUnits, CvPlot* pDestPlot, std::map<CvUnit*, CvPlot*> &unitToPlotMap)
 {
 	bool isDestWater = pDestPlot->isWater();
 
 	std::vector<ScoredUnit> unitsToMoveByDistance;
-	for (std::vector<CvUnit*>::iterator it = eligibleUnits.begin(); it != eligibleUnits.end(); ++it)
+	for (std::vector<CvUnit*>::const_iterator it = eligibleUnits.begin(); it != eligibleUnits.end(); ++it)
 	{
 		CvUnit* pLoopUnit = *it;
 		int dist = plotDistance(*pLoopUnit->plot(), *pDestPlot);

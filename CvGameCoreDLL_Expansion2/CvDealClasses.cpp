@@ -3110,7 +3110,7 @@ bool CvDeal::ContainsItemType(TradeableItems eItemType, PlayerTypes eFrom /* = N
 	return false;
 }
 
-bool CvDeal::ContainsItemTypes(vector<TradeableItems> vItemTypes, PlayerTypes eFrom /* = NO_PLAYER */)
+bool CvDeal::ContainsItemTypes(const vector<TradeableItems>& vItemTypes, PlayerTypes eFrom /* = NO_PLAYER */)
 {
 	TradedItemList::iterator it;
 	for (it = m_TradedItems.begin(); it != m_TradedItems.end(); ++it)

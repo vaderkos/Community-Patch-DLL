@@ -460,7 +460,7 @@ private:
 	void ExecuteAirPatrolMoves();
 	bool ExecuteDestroyEnemyUnits(CvTacticalTarget& kTarget, eAggressionLevel aggLvl = AL_MEDIUM);
 	void ExecuteWithdrawMoves();
-	void ExecuteEscortEmbarkedMoves(std::vector<CvUnit*> vTargets);
+	void ExecuteEscortEmbarkedMoves(const std::vector<CvUnit*>& vTargets);
 
 	// Internal low-level utility routines
 	CvUnit* FindUnitForThisMove(AITacticalMove eMove, CvPlot* pTargetPlot, int iNumTurnsAway=0);

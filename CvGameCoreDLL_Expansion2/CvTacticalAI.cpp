@@ -4208,7 +4208,7 @@ void CvTacticalAI::ExecuteWithdrawMoves()
 }
 
 /// Move naval units on top of embarked units in danger
-void CvTacticalAI::ExecuteEscortEmbarkedMoves(std::vector<CvUnit*> vTargets)
+void CvTacticalAI::ExecuteEscortEmbarkedMoves(const std::vector<CvUnit*>& vTargets)
 {
 	for(unsigned int iI = 0; iI < m_CurrentMoveUnits.size(); iI++)
 	{

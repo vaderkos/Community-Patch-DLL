@@ -267,7 +267,7 @@ public:
 	bool HasNeighborZone(PlayerTypes eOwner) const;
 	eTacticalDominanceFlags SetOverallDominance(int iDominancePercentage);
 	eTacticalPosture SelectPostureSingleZone(int iDominancePercent);
-	eTacticalPosture SelectPostureMultiZone(vector<CvTacticalDominanceZone*> vNeighbors);
+	eTacticalPosture SelectPostureMultiZone(const vector<CvTacticalDominanceZone*>& vNeighbors);
 
 private:
 	int m_iZoneID;

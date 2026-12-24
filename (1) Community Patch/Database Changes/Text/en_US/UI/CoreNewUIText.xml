@@ -360,6 +360,20 @@
 			<Text>{1_Num} [ICON_GOLDEN_AGE] Golden Age Points</Text>
 		</Row>
 
+		<!-- Great people list -->
+		<Row Tag="TXT_KEY_GP_PER_TURN">
+			<Text>per turn</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GP_FILTER_BY_TYPE">
+			<Text>Show one kind of great person</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GP_FILTER_ALL">
+			<Text>Great People</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GP_SORT_BY_PROG">
+			<Text>Sort by progress</Text>
+		</Row>
+
 		<!-- Civilopedia -->
 		<Row Tag="TXT_KEY_PEDIA_BASE_COST_LABEL">
 			<Text>Base Cost:</Text>

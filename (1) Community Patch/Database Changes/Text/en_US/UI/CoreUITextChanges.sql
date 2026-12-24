@@ -224,13 +224,6 @@ SET Text = '[COLOR_POSITIVE_TEXT]Razing[ENDCOLOR] The City will burn [ICON_RAZIN
 WHERE Tag = 'TXT_KEY_POPUP_CITY_CAPTURE_INFO_RAZE';
 
 ------------------------------------------------
--- Great Person panel
-------------------------------------------------
-UPDATE Language_en_US
-SET Text = '{1_Progress}/{2_Threshold}, {3_Turns} {3_Turns: plural 1?Turn; other?Turns;} Remaining'
-WHERE Tag = 'TXT_KEY_GPLIST_PROGRESS';
-
-------------------------------------------------
 -- Unit panel
 ------------------------------------------------
 UPDATE Language_en_US

@@ -474,7 +474,8 @@
     <File md5="F24584C3F7D166B5E799DDCEFEBBD6B5" import="1">Core Files/Overrides/EnemyUnitPanel_small.xml</File>
     <File md5="20D0863DB17ED978E5ED9E42664A3F8C" import="1">Core Files/Overrides/EspionageOverview.lua</File>
     <File md5="5965201A71E00881AB8639C5D6A79A04" import="1">Core Files/Overrides/EspionageOverview.xml</File>
-    <File md5="D8A8BB74144BC653D26E1A07D7A9717E" import="1">Core Files/Overrides/GPList.lua</File>
+    <File md5="791579F92569D7605127E4B4447B7741" import="1">Core Files/Overrides/GPList.lua</File>
+    <File md5="58CF4732854CE90BC4716A8D1418E46C" import="1">Core Files/Overrides/GPList.xml</File>
     <File md5="A0B9DBA07F98E3B8D050AAD5A247EFCB" import="1">Core Files/Overrides/HappinessInfo.lua</File>
     <File md5="3F0909308CAEA0B4F8CD7073E4DF6047" import="1">Core Files/Overrides/HappinessInfo.xml</File>
     <File md5="4835BCD74F2D08517B7002E4B6069624" import="1">Core Files/Overrides/Includes/FLuaVector.lua</File>
@@ -646,8 +647,8 @@
     <File md5="CBDA3E182DB9F43339500E8357BE1E41" import="0">Database Changes/Text/en_US/Policies/CorePolicyTextChanges.sql</File>
     <File md5="07FA4F3EE791BC55D0F0818B8645A785" import="0">Database Changes/Text/en_US/Religions/CoreReligionTextChanges.sql</File>
     <File md5="C59382A66201DBBA16DAA331DED9BF29" import="0">Database Changes/Text/en_US/UI/CoreNewMissionText.xml</File>
-    <File md5="F40655560B51404827E1C4EF45616C39" import="0">Database Changes/Text/en_US/UI/CoreNewUIText.xml</File>
-    <File md5="D084EE9E97DFA593E13CC77EA39746FD" import="0">Database Changes/Text/en_US/UI/CoreUITextChanges.sql</File>
+    <File md5="4E17929DD84CC51FCCC9BCD431A5DDA0" import="0">Database Changes/Text/en_US/UI/CoreNewUIText.xml</File>
+    <File md5="655D42515C65E1E2A4CA1AF277925073" import="0">Database Changes/Text/en_US/UI/CoreUITextChanges.sql</File>
     <File md5="49B45936BE5C915CC1F42453CB03AF7B" import="0">Database Changes/Text/en_US/UI/NewInterfaceModeText.xml</File>
     <File md5="F9C0A53E9A6986F04ADADDBA2E138A10" import="0">Database Changes/Text/en_US/UnitPromotions/CoreNewPromotionText.xml</File>
     <File md5="8BDA888FE05533BBDA015FDA10D7DA2B" import="0">Database Changes/Text/en_US/UnitPromotions/CorePromotionTextChanges.sql</File>
@@ -734,6 +735,7 @@
     <File md5="3993322327728B69B44A59FEEC05ABC9" import="1">Kit/FP/CPK.FP.Void.lua</File>
     <File md5="175F2EBB8FA726D7924EB24F863BA70A" import="1">Kit/Math/CPK.Math.Clamp.lua</File>
     <File md5="31585A9C176BCC617AB796689D96362E" import="1">Kit/Math/CPK.Math.Lerp.lua</File>
+    <File md5="71B49D652908F9457B22BE5A8D305D8B" import="1">Kit/Math/CPK.Math.RatioOf.lua</File>
     <File md5="3459D0B19E016946254A12B5CE5944C1" import="1">Kit/Math/CPK.Math.Round.lua</File>
     <File md5="13253AD667D284FD59AF9D74A72A065A" import="1">Kit/Misc/CPK.Misc.AsPercentage.lua</File>
     <File md5="2F1CBE77CF4739EE08FEB7F92B955B9E" import="1">Kit/Misc/CPK.Misc.CustomModOptionEnabled.lua</File>

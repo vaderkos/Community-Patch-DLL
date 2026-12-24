@@ -3074,14 +3074,6 @@
 			<Text>{2_Yield} {1_Name} Points</Text>
 		</Row>
 
-		<!-- Great Person panel -->
-		<Row Tag="TXT_KEY_GP_DIPLOMAT_DETAILS_COLLAPSE">
-			<Text>[ICON_MINUS] Great Diplomats</Text>
-		</Row>
-		<Row Tag="TXT_KEY_GP_DIPLOMAT_DETAILS">
-			<Text>[ICON_PLUS] Great Diplomats</Text>
-		</Row>
-
 		<!-- Choose tech button -->
 		<Row Tag="TXT_KEY_MISC_COMPLETED_POLICY_UA_CHOOSE_TECH">
 			<Text>You have completed a Policy Branch! Choose a free technology...</Text>

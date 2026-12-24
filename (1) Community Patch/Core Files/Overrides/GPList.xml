@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Context ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow">
+	<Instance Name="GpInstance">
+		<Button Size="440,34" Anchor="L,C" ID="GpButton">
+			<Label Anchor="L,C" Offset="4,-2" ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow" ID="GpCityLabel" />
+
+			<Image Anchor="L,C" Offset="138,-3" Size="214,29" Texture="MeterBarGreatPersonBack.dds">
+				<Image Anchor="C,C" Size="214,29" Texture="MeterBarFrame.dds"/>
+				<TextureBar Anchor="C,C" Size="214,29" Texture="MeterBarGreatPersonGold.dds" ID="GpProgMeter"/>
+				<Label Anchor="C,C" Offset="0,-1" ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow" ID="GpProgLabel" />
+			</Image>
+			<Label Anchor="L,C" Offset="356,-3" ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow" ID="GpTurnLabel" />
+			<Label Anchor="L,C" Offset="404,-3" ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow" ID="GpKindLabel" />
+
+			<ShowOnMouseOver>
+				<AlphaAnim Anchor="C,C" Size="460,37" Pause="0" Cycle="Bounce" Speed="1" AlphaStart="2" AlphaEnd="1">
+					<Grid Size="460,37" Offset="0,-2" Padding="0,0" Style="Grid9FrameTurnsHL" />
+				</AlphaAnim>
+			</ShowOnMouseOver>
+		</Button>
+	</Instance>
+
+	<Grid Size="490,400" Anchor="L,T" Offset="-7,4" Style="Grid9DetailFive140" ConsumeMouse="1">
+		<Image Anchor="L,T" Offset="0,72" Size="476,3" Texture="HorizontalTrim.dds" />
+
+		<Container Anchor="L,T" Offset="40,44" Size="438,32">
+			<Button Anchor="L,C" Size="132,30" TextAnchor="C,C" TextOffset="0,-2" ID="SortByCityButton" String="TXT_KEY_GP_CITY" ToolTip="TXT_KEY_GP_SORT_CITY">
+				<ShowOnMouseOver>
+					<AlphaAnim Anchor="C,C" Offset="0,-1" Size="150,30" Pause="0" Cycle="Bounce" Speed="1" AlphaStart="2" AlphaEnd="1">
+						<Grid Anchor="C,C" Offset="0,-1" Size="150,30" Style="Grid9FrameTurnsHL"/>
+					</AlphaAnim>
+				</ShowOnMouseOver>
+			</Button>
+
+			<Button Anchor="L,C" Offset="134,0" Size="214,30" TextAnchor="C,C" TextOffset="0,-2" ID="SortByProgButton" String="TXT_KEY_MODDING_HEADING_PROGRESS" ToolTip="TXT_KEY_GP_SORT_BY_PROG">
+				<ShowOnMouseOver>
+					<AlphaAnim Anchor="C,C" Offset="0,-1" Size="240,30" Pause="0" Cycle="Bounce" Speed="1" AlphaStart="2" AlphaEnd="1">
+						<Grid Anchor="C,C" Offset="0,-1" Size="240,30" Style="Grid9FrameTurnsHL"/>
+					</AlphaAnim>
+				</ShowOnMouseOver>
+			</Button>
+
+			<Button Anchor="L,C" Offset="352,0" Size="32,30" TextAnchor="C,C" TextOffset="0,-2" ID="SortByTurnButton" String="[ICON_TURNS_REMAINING]" ToolTip="TXT_KEY_GP_SORT_TURNS">
+				<ShowOnMouseOver>
+					<AlphaAnim Anchor="C,C" Offset="0,-1" Size="64,30" Pause="0" Cycle="Bounce" Speed="1" AlphaStart="2" AlphaEnd="1">
+						<Grid Anchor="C,C" Offset="0,-1" Size="64,30" Style="Grid9FrameTurnsHL"/>
+					</AlphaAnim>
+				</ShowOnMouseOver>
+			</Button>
+
+			<PullDown Anchor="L,C" Offset="392,-2" Size="46,30" ScrollThreshold="400" AutoSizePopUp="1" SpaceForScroll="0" ID="KindPullDown" ToolTip="TXT_KEY_GP_FILTER_BY_TYPE">
+				<ButtonData>
+					<GridButton Style="SquareButton" Anchor="L,C">
+						<Image Texture="Assets/UI/Art/Controls/9 Grids/Corner16.dds" TextureOffset="0,0" Offset="3,3" Size="16,16" Anchor="R,B" />
+						<ShowOnMouseOver>
+							<Image Texture="Assets/UI/Art/Controls/9 Grids/Corner16.dds" TextureOffset="0,16" Offset="3,3" Size="16,16" Anchor="R,B" />
+						</ShowOnMouseOver>
+					</GridButton>
+				</ButtonData>
+
+				<GridData Anchor="C,B" Offset="0,-2" AnchorSide="I,O" Style="Grid9Frame27SquareBlack" Padding="5,5" />
+
+				<StackData StackGrowth="Bottom" Padding="0" Anchor="C,T" />
+
+				<InstanceData Name="KindEntry">
+					<GridButton Size="32,32" Style="ZoomButton" Anchor="C,C" ID="Button" />
+				</InstanceData>
+			</PullDown>
+		</Container>
+
+		<ScrollPanel Anchor="L,T" Offset="18,78" Size="440,280" Vertical="1" ID="GpScroll" AutoScrollBar="1" HideScrollBar="0">
+			<Stack Offset="22,0" Anchor="L,T" StackGrowth="Bottom" Padding="0" ID="GpStack"/>
+
+			<UpButton Anchor="L,T" Offset="0,1" Style="ScrollBarUp" AnchorSide="I,I" />
+			<ScrollBar Anchor="L,C" Offset="0,-1" Style="VertSlider" Length="245" />
+			<DownButton Anchor="L,B" Offset="0,3" Style="ScrollBarDown" AnchorSide="I,I" />
+		</ScrollPanel>
+
+		<TextButton
+			Anchor="C,B" Offset="0,25" Style="Font14or20"
+			ColorSet="Beige_Black_Alpha" String="TXT_KEY_CLOSE"
+			FontStyle="Shadow" MouseOverStyle="SoftShadow"
+			ConsumeMouse="1" ID="CloseButton" />
+	</Grid>
+</Context>

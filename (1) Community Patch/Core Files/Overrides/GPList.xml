@@ -7,7 +7,7 @@
 			<Image Anchor="L,C" Offset="138,-3" Size="214,29" Texture="MeterBarGreatPersonBack.dds">
 				<Image Anchor="C,C" Size="214,29" Texture="MeterBarFrame.dds"/>
 				<TextureBar Anchor="C,C" Size="214,29" Texture="MeterBarGreatPersonGold.dds" ID="GpProgMeter"/>
-				<Label Anchor="C,C" Offset="0,-1" ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow" ID="GpProgLabel" />
+				<Label Anchor="C,C" Offset="0,-1" Color0="Beige,255" Color1="Black,150" Font="TwCenMT16" FontStyle="Stroke" ID="GpProgLabel" />
 			</Image>
 			<Container Anchor="L,C" Offset="352,0" Size="32,34">
 				<Label Anchor="C,C" Offset="0,-3" ColorSet="Beige_Black_Alpha" Font="TwCenMT16" FontStyle="Shadow" ID="GpTurnLabel" />

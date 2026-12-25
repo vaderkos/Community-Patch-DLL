@@ -7,7 +7,7 @@ local civ_db_query = DB.Query
 local civ_ui_look_at = UI.LookAt
 local civ_ui_do_select_city_at_plot = UI.DoSelectCityAtPlot
 local civ_map_get_plot_at_index = Map.GetPlotByIndex
-local civ_locale_to_percent = Locale.ToPercent
+local civ_locale_compare = Locale.Compare
 
 local lua_math_max = math.max
 local lua_math_ceil = math.ceil
@@ -17,6 +17,7 @@ local lua_string_format = string.format
 
 local Clamp = CPK.Math.Clamp
 local RatioOf = CPK.Math.RatioOf
+local AsPercentage = CPK.Misc.AsPercentage
 local StringBuilder = CPK.Util.StringBuilder
 
 local Show = CPK.UI.Control.Show
@@ -80,6 +81,17 @@ local FILTER_BUTTONS = {}
 
 --------------------------------------------------------------------------------
 
+--- @param valA any
+--- @param valB any
+--- @return boolean
+local is_less = function(valA, valB)
+	if type(valA) == 'string' then
+		return civ_locale_compare(valA, valB) == -1
+	end
+
+	return valA < valB
+end
+
 --- @param prop string
 --- @param desc boolean
 --- @param rowA table
@@ -89,9 +101,9 @@ local compare_rows = function(prop, desc, rowA, rowB)
 	local valA, valB = rowA[prop], rowB[prop]
 
 	if valA ~= valB then
-		if desc then return valA > valB end
+		if desc then return is_less(valB, valA) end
 
-		return valA < valB
+		return is_less(valA, valB)
 	end
 
 	if rowA.turns ~= rowB.turns then
@@ -99,10 +111,10 @@ local compare_rows = function(prop, desc, rowA, rowB)
 	end
 
 	if rowA.cityName ~= rowB.cityName then
-		return rowA.cityName < rowB.cityName
+		return is_less(rowA.cityName, rowB.cityName)
 	end
 
-	return rowA.kind.name < rowB.kind.name
+	return is_less(rowA.kind.name, rowB.kind.name)
 end
 
 --- @param turns number
@@ -112,6 +124,12 @@ local format_turns = function(turns)
 	if turns > 999 then return '>999' end
 
 	return lua_string_format('%d', turns)
+end
+
+--- @param ratio number
+--- @return string
+local format_percent = function(ratio)
+	return AsPercentage(ratio) .. '%'
 end
 
 --- @param row table
@@ -130,15 +148,16 @@ local format_tooltip = function(row)
 	local threshold = lua_string_format('%d', row.threshold)
 
 	sb:Append(
-		progress .. '/' .. threshold
-		.. ' (' .. civ_locale_to_percent(row.ratio) .. ')'
+		format_percent(row.ratio)
+		.. ' (' .. progress .. '/' .. threshold .. ')'
 	)
 
 	if row.rate ~= 0 then
 		sb:Append(
-			lua_string_format('%+.0f', row.rate)
-			.. '('
-			.. civ_locale_to_percent(RatioOf(row.rate, row.threshold))
+			(row.rate > 0 and '+' or '')
+			.. format_percent(RatioOf(row.rate, row.threshold))
+			.. ' ('
+			.. (lua_string_format('%+.1f', row.rate):gsub('%.0$', ''))
 			.. ') '
 			.. PER_TURN
 		)
@@ -274,7 +293,7 @@ local Update = function()
 		TruncateString(inst.GpCityLabel, CITY_WIDTH, row.cityLabel)
 		inst.GpTurnLabel:SetText(format_turns(row.turns))
 		inst.GpProgMeter:SetPercent(Clamp(row.ratio, 0, 1))
-		inst.GpProgLabel:SetText(civ_locale_to_percent(row.ratio))
+		inst.GpProgLabel:SetText(format_percent(row.ratio))
 	end
 
 	Refresh(Controls.GpStack, Controls.GpScroll)
